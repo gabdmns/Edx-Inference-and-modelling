@@ -17,7 +17,7 @@ In this project, you will analyze real Brexit polling data to develop polling mo
 
 ## Data import
 
-```{r}
+```{r, message=FALSE, warning=FALSE}
 # suggested libraries and options
 library(tidyverse)
 options(digits = 3)
@@ -26,3 +26,349 @@ options(digits = 3)
 library(dslabs)
 data(brexit_polls)
 ```
+```{r}
+
+p <- 0.481    # official proportion voting "Remain"
+d <- 2*p-1    # official spread
+
+# Sample size
+N <- 1500
+```
+
+## Question 1: Expected value and standard error of a poll
+
+### 1) What is the expected total number of voters in the sample choosing "Remain"?
+
+Let \( S \) be the number of people in the sample who vote **“Remain”**.
+
+\[
+E(S) = Np
+\]
+
+With \( p = 0.481 \):
+
+\[
+E(S) = 0.481\,N
+\]
+
+```{r}
+# 1) Expected total number choosing "Remain": E(S) = Np
+E_S <- N * p
+E_S
+```
+
+### 2) What is the standard error of the total number of voters in the sample choosing "Remain"?
+
+For a binomial random variable:
+
+\[
+SE(S) = \sqrt{Np(1 - p)}
+\]
+
+With \( p = 0.481 \):
+
+\[
+SE(S) = \sqrt{N \cdot 0.481 \cdot 0.519}
+\]
+
+```{r}
+SE_S <- sqrt(N * p * (1 - p))
+SE_S
+```
+
+### 3) What is the expected value of $\bar{X}$, the proportion of "Remain" voters?
+
+\[
+\bar{X} = \frac{S}{N}
+\]
+
+```{r}
+E_Xbar <- p
+E_Xbar
+```
+
+### 4) What is the standard error of $\bar{X}$, the proportion of "Remain" voters?
+
+```{r}
+SE_Xbar <- sqrt(p * (1 - p) / N)
+SE_Xbar
+```
+
+
+### 5) What is the expected value of $d$, the spread between the proportion of "Remain" voters and "Leave" voters?
+
+```{r}
+E_dhat <- 2 * p - 1
+E_dhat
+```
+
+
+### 6) What is the standard error of $d$, the spread between the proportion of "Remain" voters and "Leave" voters?
+```{r}
+SE_dhat <- 2 * sqrt(p * (1 - p) / N)
+SE_dhat
+```
+
+## Question 2: Actual Brexit poll estimates
+
+Load and inspect the brexit_polls dataset from dslabs, which contains actual polling data for the 6 months before the Brexit vote. Raw proportions of voters preferring "Remain", "Leave", and "Undecided" are available (remain, leave, undecided) The spread is also available (spread), which is the difference in the raw proportion of voters choosing "Remain" and the raw proportion choosing "Leave".
+
+Calculate x_hat for each poll, the estimate of the proportion of voters choosing "Remain" on the referendum day (), given the observed spread and the relationship . Use mutate() to add a variable x_hat to the brexit_polls object by filling in the skeleton code below:
+
+### 1) What is the average of the observed spreads (spread)?
+
+We know the **spread** is defined as the difference between the proportion supporting *Remain* and the proportion supporting *Leave*:
+
+\[
+d = \text{Remain} - \text{Leave}
+\]
+
+Because the poll responses are essentially split between two main options (Remain vs Leave), we can write:
+
+- \(\text{Remain} = p\)
+- \(\text{Leave} = 1 - p\)
+
+Substituting into the definition of the spread:
+
+\[
+d = p - (1 - p)
+\]
+
+Now simplify:
+
+\[
+d = p - 1 + p = 2p - 1
+\]
+
+### Solving for \(p\)
+
+Starting from:
+
+\[
+d = 2p - 1
+\]
+
+Add 1 to both sides:
+
+\[
+d + 1 = 2p
+\]
+
+Divide both sides by 2:
+
+\[
+p = \frac{d + 1}{2}
+\]
+
+Therefore, for each poll, the estimate of the true proportion voting **Remain** is:
+
+\[
+\hat{x} = \frac{d + 1}{2}
+\]
+```{r}
+
+data(brexit_polls)
+
+head(brexit_polls)
+
+brexit_polls <- brexit_polls %>%
+  mutate(x_hat = (spread + 1) / 2)
+
+mean_spread <- mean(brexit_polls$spread)
+
+
+mean_spread
+
+```
+
+### 2) What is the standard deviation of the observed spreads?
+```{r}
+sd_spread   <- sd(brexit_polls$spread)
+
+sd_spread
+```
+
+### 3) What is the average of x_hat, the estimates of the parameter $p$?
+```{r}
+mean_xhat <- mean(brexit_polls$x_hat)
+
+
+mean_xhat
+
+```
+
+### 4) What is the standard deviation of x_hat?
+```{r}
+sd_xhat   <- sd(brexit_polls$x_hat)
+
+sd_xhat
+```
+
+## Question 3: Confidence interval of a Brexit poll
+
+Consider the first poll in brexit_polls, a YouGov poll run on the same day as the Brexit
+
+```{r}
+brexit_polls[1,]
+```
+
+### 1) What is the lower bound of the 95% confidence interval?
+
+```{r}
+# First poll (YouGov, referendum day)
+x_hat <- brexit_polls$remain[1]      # 0.52
+N     <- brexit_polls$samplesize[1]  # 4772
+
+z <- qnorm(0.97)
+
+# Standard error for a proportion
+se <- sqrt(x_hat * (1 - x_hat) / N)
+
+# 95% CI
+lower <- x_hat - z * se
+
+
+lower
+         
+```
+
+
+### 2) What is the upper bound of the 95% confidence interval?
+```{r}
+upper <- x_hat + z * se
+
+upper  
+```
+
+## Question 4:  Confidence intervals for polls in June
+
+### How many polls are in june_polls?
+```{r}
+june_polls <- brexit_polls %>%
+  filter(enddate >= "2016-06-01")
+nrow(june_polls)
+```
+
+
+### What proportion of polls have a confidence interval that covers the value 0?
+```{r}
+june_polls <- june_polls %>%
+  mutate(
+    x_hat = (spread + 1) / 2,
+    se_x_hat = sqrt(x_hat * (1 - x_hat) / samplesize),
+    se_spread = 2 * se_x_hat
+  )
+
+z <- qnorm(0.975)
+
+june_polls <- june_polls %>%
+  mutate(
+    lower = spread - z * se_spread,
+    upper = spread + z * se_spread
+  )
+
+p <- 0.481
+d_true <- 2*p - 1
+
+june_polls <- june_polls %>%
+  mutate(
+    cover_0 = lower <= 0 & upper >= 0,
+    predict_remain = lower > 0,
+    hit = lower <= d_true & upper >= d_true
+  )
+
+
+mean(june_polls$cover_0)
+
+```
+
+
+### What proportion of polls predict "Remain" (confidence interval entirely above 0)?
+```{r}
+mean(june_polls$predict_remain)
+```
+
+
+### What proportion of polls have a confidence interval covering the true value of $d$?
+```{r}
+mean(june_polls$hit)
+```
+
+
+## Question 5: Hit rate by pollster
+
+```{r}
+pollster_summary <- june_polls %>%
+  group_by(pollster) %>%
+  summarise(
+    n_polls = n(),
+    hit_rate = mean(hit)
+  ) %>%
+  arrange(desc(hit_rate))
+
+pollster_summary
+```
+
+## Question 6: Boxplot of Brexit polls by poll type
+
+```{r}
+june_polls %>%
+  ggplot(aes(x = poll_type, y = spread)) +
+  geom_boxplot() +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    x = "Poll type",
+    y = "Spread (Remain - Leave)",
+    title = "Brexit polls in June 2016 by poll type"
+  )
+```
+
+## Question 7: Combined spread across poll type
+
+```{r}
+combined_by_type <- june_polls %>%
+        group_by(poll_type) %>%
+        summarize(N = sum(samplesize),
+                  spread = sum(spread*samplesize)/N,
+                  p_hat = (spread + 1)/2)
+
+z <- qnorm(0.975)
+
+combined_by_type <- combined_by_type %>%
+  mutate(
+    se_p_hat = sqrt(p_hat * (1 - p_hat) / N),
+    se_spread = 2 * se_p_hat,
+    lower = spread - z * se_spread,
+    upper = spread + z * se_spread
+  )
+
+combined_by_type
+
+combined_by_type %>%
+  filter(poll_type == "Online") %>%
+  select(lower, upper)
+```
+
+## Question 9: Chi-squared p-value
+
+```{r}
+brexit_hit <- brexit_polls %>%
+  mutate(p_hat = (spread + 1)/2,
+         se_spread = 2*sqrt(p_hat*(1-p_hat)/samplesize),
+         spread_lower = spread - qnorm(.975)*se_spread,
+         spread_upper = spread + qnorm(.975)*se_spread,
+         hit = spread_lower < -0.038 & spread_upper > -0.038) %>%
+  select(poll_type, hit)
+
+hit_table <- table(brexit_hit$poll_type, brexit_hit$hit)
+
+hit_table
+
+chi_test <- chisq.test(hit_table)
+
+chi_test$p.value
+
+prop.table(hit_table, margin = 1)
+
+```
+
